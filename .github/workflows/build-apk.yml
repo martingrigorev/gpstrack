@@ -1,0 +1,103 @@
+name: Build & Release gpstrack APK
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-34 build-tools;34.0.0
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Prepare Release Keystore
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > /tmp/tracker-release.jks
+          else
+            rm -f /tmp/tracker-release.jks
+            keytool -genkeypair -v \
+              -keystore /tmp/tracker-release.jks \
+              -storepass "${ANDROID_KEYSTORE_PASSWORD:-tracker_build_key}" \
+              -keypass "${ANDROID_KEY_PASSWORD:-tracker_build_key}" \
+              -alias "${ANDROID_KEY_ALIAS:-tracker}" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=gpstrack, O=martingrigorev, C=RU"
+          fi
+
+      - name: Build signed Release APK
+        working-directory: android-app
+        env:
+          ANDROID_KEYSTORE_PATH: /tmp/tracker-release.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GRADLE_OPTS: "-Xmx2560m -XX:MaxMetaspaceSize=1024m -Dorg.gradle.daemon=false"
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleRelease \
+            --no-daemon \
+            --max-workers=2 \
+            -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=1024m -Dfile.encoding=UTF-8"
+
+      - name: Prepare & Verify APK artifact
+        run: |
+          mkdir -p artifacts
+          cp android-app/app/build/outputs/apk/release/app-release.apk artifacts/gpstrack.apk
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          "$SDK_ROOT/build-tools/$(ls "$SDK_ROOT/build-tools" | sort -V | tail -n 1)/apksigner" verify artifacts/gpstrack.apk
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpstrack-apk
+          path: artifacts/gpstrack.apk
+          retention-days: 90
+
+      - name: Publish gpstrack APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v2.1.${{ github.run_number }}"
+          SHORT_SHA="${GITHUB_SHA:0:7}"
+          NOTES="Automated gpstrack Android APK release built from \`${GITHUB_REF_NAME}\` (\`${SHORT_SHA}\`)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" artifacts/gpstrack.apk --clobber
+            gh release edit "$TAG" --latest --title "gpstrack ${TAG}" --notes "$NOTES"
+          else
+            gh release create "$TAG" artifacts/gpstrack.apk \
+              --title "gpstrack ${TAG}" \
+              --notes "$NOTES" \
+              --latest
+          fi

@@ -1,0 +1,19 @@
+services:
+  gpstrack:
+    build: .
+    container_name: gpstrack
+    restart: unless-stopped
+    ports:
+      - "3029:3029"
+    environment:
+      - NODE_ENV=production
+      - PORT=3029
+      - DB_PATH=/data/tracker.db
+      # Optional: leave empty for auto-detection behind reverse proxy (Keenetic / Synology / Nginx)
+      - APP_URL=
+      - TRACKER_ADMIN_USERNAME=admin
+      # Leave empty to create admin password in browser on first launch, or set >= 8 chars:
+      - TRACKER_ADMIN_PASSWORD=
+    volumes:
+      - ./data:/data
+    mem_limit: 384m

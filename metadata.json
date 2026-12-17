@@ -1,0 +1,8 @@
+{
+  "name": "Remix 4 Lightweight GPS Tracker",
+  "description": "Минималистичная система мониторинга местоположения Android-устройств с SQLite и OpenStreetMap.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

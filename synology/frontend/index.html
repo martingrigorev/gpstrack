@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>GpsTrack</title>
+    <meta
+      name="description"
+      content="GpsTrack GPS monitoring on OpenStreetMap"
+    />
+    <meta name="application-name" content="GpsTrack" />
+    <meta name="theme-color" content="#f8fafc" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="GpsTrack" />
+    <meta name="msapplication-TileColor" content="#065f46" />
+    <meta name="msapplication-TileImage" content="/pwa-192x192.png" />
+
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+
+    <meta property="og:title" content="GpsTrack" />
+    <meta
+      property="og:description"
+      content="GpsTrack GPS monitoring on OpenStreetMap"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/og-preview.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="GpsTrack" />
+    <meta name="twitter:image" content="/og-preview.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Montserrat:wght@400;500;600;700&family=Open+Sans:wght@400;500;600;700&family=PT+Sans:wght@400;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div id="auth-screen" class="auth-screen hidden">
+      <div class="auth-topbar-controls">
+        <div class="lang-group" role="group" aria-label="Language">
+          <button type="button" class="lang-btn" data-lang="en">ENG</button>
+          <button type="button" class="lang-btn" data-lang="ru">RUS</button>
+          <button type="button" class="lang-btn" data-lang="es">ESP</button>
+        </div>
+        <button id="auth-btn-theme" type="button" class="btn-secondary">Light</button>
+      </div>
+      <div class="auth-card">
+        <div class="auth-brand-row">
+          <img src="/icon.svg" alt="GpsTrack" width="40" height="40" class="brand-logo" />
+          <div>
+            <h1>GpsTrack</h1>
+            <p id="auth-subtitle" class="muted"></p>
+          </div>
+        </div>
+        <form id="auth-form">
+          <label><span data-i18n="auth.username">Username</span> <input id="auth-username" type="text" value="admin" required /></label>
+          <label id="auth-display-wrap" class="hidden"><span data-i18n="auth.displayName">Display name</span> <input id="auth-display-name" type="text" value="Administrator" /></label>
+          <label><span data-i18n="auth.password">Password</span> <input id="auth-password" type="password" required /></label>
+          <label id="auth-confirm-wrap" class="hidden"><span data-i18n="auth.confirmPassword">Confirm password</span> <input id="auth-confirm" type="password" /></label>
+          <div id="auth-error" class="error-box hidden"></div>
+          <button id="auth-submit" type="submit" class="btn-primary">Sign in</button>
+        </form>
+      </div>
+    </div>
+
+    <div id="app-shell" class="app-shell hidden">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="btn-mobile-menu" type="button" class="btn-secondary mobile-only" aria-label="Menu">☰</button>
+          <img src="/icon.svg" alt="GpsTrack" width="28" height="28" class="brand-logo-sm" />
+          <div class="brand">GpsTrack</div>
+        </div>
+        <nav class="nav-tabs">
+          <button type="button" class="tab-btn active" data-tab="map" data-i18n="nav.map">Map</button>
+          <button type="button" class="tab-btn" data-tab="history" data-i18n="nav.history">History</button>
+          <button type="button" class="tab-btn admin-only" data-tab="devices" data-i18n="nav.devices">Devices</button>
+          <button type="button" class="tab-btn admin-only" data-tab="users" data-i18n="nav.users">Users</button>
+          <button type="button" class="tab-btn" data-tab="settings" data-i18n="nav.settings">Settings</button>
+        </nav>
+        <div class="topbar-actions">
+          <div class="row-actions desktop-only">
+            <span id="user-badge"></span>
+            <span id="user-caption" class="muted small"></span>
+          </div>
+          <button id="btn-open-qr" type="button" class="btn-primary admin-only"><span class="desktop-only" data-i18n="actions.addDevice">+ Add device</span><span class="mobile-only">+</span></button>
+          <div class="lang-group desktop-only" role="group" aria-label="Language">
+            <button type="button" class="lang-btn" data-lang="en">ENG</button>
+            <button type="button" class="lang-btn" data-lang="ru">RUS</button>
+            <button type="button" class="lang-btn" data-lang="es">ESP</button>
+          </div>
+          <button id="btn-lang-mobile" type="button" class="btn-secondary mobile-only">ENG</button>
+          <button id="btn-theme" type="button" class="btn-secondary">Light</button>
+          <button id="btn-logout" type="button" class="btn-secondary desktop-only" data-i18n="actions.logout">Sign out</button>
+        </div>
+      </header>
+
+      <div id="mobile-drawer" class="mobile-drawer" aria-hidden="true">
+        <div id="mobile-drawer-backdrop" class="mobile-drawer-backdrop"></div>
+        <aside class="mobile-drawer-panel stack">
+          <div class="row-between">
+            <div class="row-actions">
+              <img src="/icon.svg" alt="GpsTrack" width="24" height="24" class="brand-logo-sm" />
+              <strong>GpsTrack</strong>
+            </div>
+            <button id="btn-close-drawer" type="button" class="btn-secondary">✕</button>
+          </div>
+          <div class="row-actions">
+            <span id="drawer-user-badge"></span>
+            <span id="drawer-user-caption" class="muted small"></span>
+          </div>
+          <nav class="stack">
+            <button type="button" class="btn-secondary drawer-tab-btn active" data-tab="map" data-i18n="nav.map">Map</button>
+            <button type="button" class="btn-secondary drawer-tab-btn" data-tab="history" data-i18n="nav.history">History</button>
+            <button type="button" class="btn-secondary drawer-tab-btn admin-only" data-tab="devices" data-i18n="nav.devices">Devices</button>
+            <button type="button" class="btn-secondary drawer-tab-btn admin-only" data-tab="users" data-i18n="nav.users">Users</button>
+            <button type="button" class="btn-secondary drawer-tab-btn" data-tab="settings" data-i18n="nav.settings">Settings</button>
+          </nav>
+          <div class="stack drawer-footer">
+            <button id="drawer-open-qr" type="button" class="btn-primary admin-only" data-i18n="actions.addDevice">+ Add device</button>
+            <div class="lang-group lang-group-full" role="group" aria-label="Language">
+              <button type="button" class="lang-btn" data-lang="en">ENG</button>
+              <button type="button" class="lang-btn" data-lang="ru">RUS</button>
+              <button type="button" class="lang-btn" data-lang="es">ESP</button>
+            </div>
+            <button id="drawer-theme" type="button" class="btn-secondary">Theme: Light</button>
+            <button id="drawer-logout" type="button" class="btn-danger" data-i18n="actions.logout">Sign out</button>
+          </div>
+        </aside>
+      </div>
+
+      <main class="main-area">
+        <section id="view-map" class="view active map-layout">
+          <aside id="map-sidebar" class="sidebar">
+            <div class="sidebar-head row-between">
+              <input id="map-search" type="text" placeholder="Search device..." />
+              <button id="btn-close-map-sidebar" type="button" class="btn-secondary mobile-only">✕</button>
+            </div>
+            <div id="map-device-list" class="device-list"></div>
+          </aside>
+          <div class="map-wrap">
+            <button id="btn-open-map-sidebar" type="button" class="btn-secondary floating-map-btn mobile-only" data-i18n="nav.devices">Devices</button>
+            <div id="osm-map" class="map-canvas"></div>
+          </div>
+        </section>
+
+        <section id="view-history" class="view map-layout">
+          <aside id="hist-sidebar" class="sidebar">
+            <div class="sidebar-head stack">
+              <div class="row-between mobile-only">
+                <strong data-i18n="history.route">Route</strong>
+                <button id="btn-close-hist-sidebar" type="button" class="btn-secondary">✕</button>
+              </div>
+              <label><span data-i18n="history.device">Device</span> <select id="hist-device"></select></label>
+              <label><span data-i18n="history.period">Range</span>
+                <select id="hist-hours">
+                  <option value="6" data-i18n="history.h6">6 hours</option>
+                  <option value="24" selected data-i18n="history.h24">24 hours</option>
+                  <option value="168" data-i18n="history.d7">7 days</option>
+                </select>
+              </label>
+              <label class="checkbox-row">
+                <input id="hist-show-noise" type="checkbox" />
+                <span data-i18n="history.showNoise">Show GPS noise</span>
+              </label>
+              <button id="btn-export-csv" type="button" class="btn-secondary" data-i18n="history.exportCsv">Download CSV</button>
+              <div id="hist-summary" class="muted small"></div>
+            </div>
+            <div id="hist-stays" class="device-list"></div>
+          </aside>
+          <div class="map-wrap">
+            <button id="btn-open-hist-sidebar" type="button" class="btn-secondary floating-map-btn mobile-only" data-i18n="history.route">Route</button>
+            <div id="hist-map" class="map-canvas"></div>
+          </div>
+        </section>
+
+        <section id="view-devices" class="view page-pad">
+          <div class="page-head row-between">
+            <h2 data-i18n="nav.devices">Devices</h2>
+            <a id="devices-apk-link" href="/downloads/gpstrack.apk" download="gpstrack.apk" class="btn-secondary">gpstrack.apk</a>
+          </div>
+          <div id="devices-table-wrap"></div>
+        </section>
+
+        <section id="view-users" class="view page-pad">
+          <div class="page-head">
+            <h2 data-i18n="users.heading">Users</h2>
+          </div>
+          <div class="grid-2">
+            <form id="user-create-form" class="card stack">
+              <h3 data-i18n="users.createHeading">Create user</h3>
+              <label><span data-i18n="auth.username">Username</span> <input id="new-user-login" type="text" required placeholder="operator1" /></label>
+              <label><span data-i18n="auth.displayName">Display name</span> <input id="new-user-name" type="text" placeholder="Operator" /></label>
+              <label><span data-i18n="auth.password">Password</span> <input id="new-user-pass" type="password" required minlength="8" /></label>
+              <label><span data-i18n="users.role">Role</span>
+                <select id="new-user-role">
+                  <option value="user" data-i18n="roles.user">User</option>
+                  <option value="admin" data-i18n="roles.admin">Administrator</option>
+                </select>
+              </label>
+              <div id="new-user-avatar-picker" class="stack"></div>
+              <div id="new-user-devices" class="checkbox-list"></div>
+              <div id="user-create-error" class="error-box hidden"></div>
+              <button type="submit" class="btn-primary" data-i18n="users.createBtn">Create</button>
+            </form>
+            <div id="users-list" class="stack"></div>
+          </div>
+        </section>
+
+        <section id="view-settings" class="view page-pad">
+          <div class="page-head">
+            <h2 data-i18n="nav.settings">Settings</h2>
+          </div>
+
+          <div id="android-tracker-card" class="card stack hidden">
+            <div class="row-between">
+              <h3 data-i18n="android.title">GPS tracker on this device</h3>
+              <span id="and-state-text" class="small muted"></span>
+            </div>
+            <div id="and-meta-text" class="small muted"></div>
+            <div id="and-notice" class="small hidden"></div>
+            <div class="row-actions">
+              <button id="and-btn-toggle" type="button" class="btn-primary">Start tracker</button>
+              <button id="and-btn-sync" type="button" class="btn-secondary" data-i18n="android.sendNow">Send now</button>
+              <button id="and-btn-qr" type="button" class="btn-secondary" data-i18n="android.scanQr">Scan QR</button>
+              <button id="and-btn-battery" type="button" class="btn-secondary" data-i18n="android.batteryIgnore">Disable battery optimization</button>
+            </div>
+            <div class="stack">
+              <span class="small muted" data-i18n="android.intervalLabel">Location upload interval</span>
+              <div id="and-interval-row" class="row-actions">
+                <button type="button" class="btn-secondary and-int-btn" data-sec="5">5s</button>
+                <button type="button" class="btn-secondary and-int-btn" data-sec="15">15s</button>
+                <button type="button" class="btn-secondary and-int-btn" data-sec="30">30s</button>
+                <button type="button" class="btn-secondary and-int-btn" data-sec="60">60s</button>
+                <button type="button" class="btn-secondary and-int-btn" data-sec="120">120s</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card stack">
+            <h3 data-i18n="settings.appearanceTitle">Appearance</h3>
+            <div class="stack">
+              <span class="small muted" data-i18n="settings.themeLabel">Theme</span>
+              <div id="settings-theme-grid" class="theme-grid"></div>
+            </div>
+            <div class="stack">
+              <span class="small muted" data-i18n="settings.languageLabel">Language</span>
+              <div id="settings-lang-grid" class="theme-grid"></div>
+            </div>
+            <div class="stack">
+              <span class="small muted" data-i18n="settings.fontLabel">Font</span>
+              <div id="settings-font-grid" class="theme-grid"></div>
+            </div>
+            <div class="stack">
+              <span class="small muted" data-i18n="settings.sizeLabel">Font Size</span>
+              <div id="settings-size-grid" class="theme-grid"></div>
+            </div>
+          </div>
+
+          <form id="settings-form" class="card stack admin-only">
+            <h3 data-i18n="settings.serverTitle">Server GPS</h3>
+            <div class="grid-3">
+              <label><span data-i18n="settings.retention">Retention (days)</span> <input id="set-retention" type="number" min="1" max="3650" /></label>
+              <label><span data-i18n="settings.accuracy">Max accuracy (m)</span> <input id="set-accuracy" type="number" min="10" max="5000" /></label>
+              <label><span data-i18n="settings.speed">Max speed (m/s)</span> <input id="set-speed" type="number" min="5" max="300" /></label>
+              <label><span data-i18n="settings.staySec">Min stop (sec)</span> <input id="set-stay-sec" type="number" min="30" max="7200" /></label>
+              <label><span data-i18n="settings.stayRad">Stop radius (m)</span> <input id="set-stay-rad" type="number" min="10" max="500" /></label>
+              <label><span data-i18n="settings.interval">Default interval (sec)</span> <input id="set-interval" type="number" min="5" max="3600" /></label>
+            </div>
+            <div class="row-actions">
+              <button type="submit" class="btn-primary" data-i18n="settings.save">Save</button>
+              <button id="btn-cleanup" type="button" class="btn-secondary" data-i18n="settings.cleanup">Clean old points</button>
+              <button id="btn-backup" type="button" class="btn-secondary" data-i18n="settings.backup">Download SQLite (.db)</button>
+            </div>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <div id="qr-modal" class="modal hidden">
+      <div class="modal-card stack">
+        <div class="row-between">
+          <h3 data-i18n="qr.title">Pair Android Device</h3>
+          <button id="btn-close-qr" type="button" class="btn-secondary" data-i18n="qr.close">Close</button>
+        </div>
+        <div class="card stack">
+          <span class="small" data-i18n="qr.apkHint">Android APK (7.0+)</span>
+          <div class="row-actions">
+            <a id="qr-apk-link" href="/downloads/gpstrack.apk" download="gpstrack.apk" class="btn-primary" data-i18n="qr.downloadApk">Download gpstrack.apk</a>
+          </div>
+        </div>
+        <form id="qr-form" class="stack">
+          <label><span data-i18n="qr.name">Name</span> <input id="qr-label" type="text" placeholder="Courier Phone" /></label>
+          <label><span data-i18n="qr.interval">Interval (sec)</span> <input id="qr-interval" type="number" value="30" min="5" max="3600" /></label>
+          <div class="row-actions">
+            <span class="muted small" data-i18n="qr.quick">Quick:</span>
+            <button type="button" class="btn-secondary qr-preset-btn" data-sec="5">5s</button>
+            <button type="button" class="btn-secondary qr-preset-btn" data-sec="15">15s</button>
+            <button type="button" class="btn-secondary qr-preset-btn" data-sec="30">30s</button>
+            <button type="button" class="btn-secondary qr-preset-btn" data-sec="60">60s</button>
+          </div>
+          <label><span data-i18n="qr.serverUrl">Server URL for phone</span> <input id="qr-server-url" type="url" placeholder="https://gps.example.com" /></label>
+          <button type="submit" class="btn-primary" data-i18n="qr.generate">Generate QR code</button>
+        </form>
+        <div id="qr-output" class="hidden stack center">
+          <div id="qr-canvas-wrap"></div>
+          <input id="qr-uri" type="text" readonly />
+        </div>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>

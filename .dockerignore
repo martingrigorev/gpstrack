@@ -1,0 +1,15 @@
+node_modules
+dist
+database
+data
+backups
+android-app
+synology
+docs
+.git
+.github
+.aistudio
+*.log
+*.db
+*.db-shm
+*.db-wal

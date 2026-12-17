@@ -1,0 +1,18 @@
+services:
+  gpstrack:
+    build: .
+    container_name: gpstrack
+    restart: unless-stopped
+    ports:
+      - "3029:3029"
+    environment:
+      - PORT=3029
+      - DB_PATH=/data/tracker.db
+      - TRACKER_ADMIN_USERNAME=admin
+      # Leave empty to create admin account on first browser visit, or set >= 8 chars:
+      - TRACKER_ADMIN_PASSWORD=
+      # Optional: auto-detected from reverse proxy headers if empty
+      - APP_URL=
+    volumes:
+      - ./data:/data
+    mem_limit: 256m
